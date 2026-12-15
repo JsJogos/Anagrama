@@ -128,21 +128,22 @@
 
     .cells-group {
       display: flex;
-      gap: 5px;
+      gap: var(--cell-gap, 5px);
     }
 
     .letter-cell {
-      width: 38px;
-      height: 42px;
+      width: var(--cell-width, 38px);
+      height: var(--cell-height, 42px);
       background-color: var(--bg-cell);
       border: 2px solid var(--border-cell);
-      border-radius: 7px;
+      border-radius: var(--cell-radius, 7px);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.25rem;
+      font-size: var(--cell-font-size, 1.25rem);
       font-weight: 800;
       color: #fff;
+      flex-shrink: 0;
       transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
     }
 
@@ -182,28 +183,6 @@
       gap: 10px;
       background-color: #141617;
       border-top: 1px solid #26292b;
-    }
-
-    .dots-bar {
-      display: flex;
-      justify-content: center;
-      gap: 6px;
-    }
-
-    .dot {
-      width: 24px;
-      height: 4px;
-      border-radius: 4px;
-      background-color: #495057;
-      transition: background-color 0.2s ease;
-    }
-
-    .dot.active {
-      background-color: #3b9eff;
-    }
-
-    .dot.done {
-      background-color: #2ea066;
     }
 
     .clue-card {
@@ -330,8 +309,6 @@
   <main id="boardContainer"></main>
 
   <footer>
-    <div class="dots-bar" id="dotsBar"></div>
-
     <div class="clue-card">
       <button class="nav-arrow" id="btnPrev" aria-label="Anterior">&#10094;</button>
       <div class="clue-content">
@@ -347,6 +324,45 @@
   <script>
     const MAX_PALAVRAS = 6;
     const ARQUIVOS_QUESTOES = ["./Perguntas.json"];
+
+    const BASE_LETRAS = 8;
+    const BASE_LARGURA_CASA = 38;
+    const BASE_ALTURA_CASA = 42;
+    const BASE_ESPACO_CASA = 5;
+    const BASE_FONTE_REM = 1.25;
+
+    function calcularEstiloCasas(quantidadeLetras) {
+      if (quantidadeLetras <= BASE_LETRAS) {
+        return {
+          width: `${BASE_LARGURA_CASA}px`,
+          height: `${BASE_ALTURA_CASA}px`,
+          gap: `${BASE_ESPACO_CASA}px`,
+          fontSize: `${BASE_FONTE_REM}rem`,
+          radius: "7px"
+        };
+      }
+
+      const larguraReferencia8Letras =
+        BASE_LETRAS * BASE_LARGURA_CASA + (BASE_LETRAS - 1) * BASE_ESPACO_CASA;
+
+      const gapAjustado = Math.max(2, Math.floor((BASE_ESPACO_CASA * BASE_LETRAS) / quantidadeLetras));
+      const larguraAjustada = Math.max(
+        20,
+        (larguraReferencia8Letras - (quantidadeLetras - 1) * gapAjustado) / quantidadeLetras
+      );
+      const escala = larguraAjustada / BASE_LARGURA_CASA;
+      const alturaAjustada = Math.max(26, Math.round(BASE_ALTURA_CASA * escala));
+      const fonteAjustada = Math.max(0.75, Number((BASE_FONTE_REM * escala).toFixed(3)));
+      const raioAjustado = Math.max(4, Math.round(7 * escala));
+
+      return {
+        width: `${larguraAjustada.toFixed(2)}px`,
+        height: `${alturaAjustada}px`,
+        gap: `${gapAjustado}px`,
+        fontSize: `${fonteAjustada}rem`,
+        radius: `${raioAjustado}px`
+      };
+    }
 
     function normalizarSemAcento(texto) {
       return String(texto)
@@ -626,12 +642,18 @@
         badge.textContent = pIdx + 1;
         row.appendChild(badge);
 
+        const estiloCasas = calcularEstiloCasas(p.slots.length);
         const cellsGroup = document.createElement("div");
         cellsGroup.className = "cells-group";
+        cellsGroup.style.setProperty("--cell-gap", estiloCasas.gap);
 
         p.slots.forEach((slot, cIdx) => {
           const cell = document.createElement("div");
           cell.className = "letter-cell";
+          cell.style.setProperty("--cell-width", estiloCasas.width);
+          cell.style.setProperty("--cell-height", estiloCasas.height);
+          cell.style.setProperty("--cell-font-size", estiloCasas.fontSize);
+          cell.style.setProperty("--cell-radius", estiloCasas.radius);
 
           if (!p.concluida && pIdx === indiceAtivo && cIdx === cursorColuna) {
             cell.classList.add("cursor");
@@ -662,19 +684,8 @@
       }
     }
 
-    function renderizarCartaoEDots() {
-      const dotsBar = document.getElementById("dotsBar");
-      dotsBar.innerHTML = "";
-
+    function renderizarCartao() {
       if (palavras.length === 0) return;
-
-      palavras.forEach((p, idx) => {
-        const dot = document.createElement("div");
-        dot.className = "dot";
-        if (p.concluida) dot.classList.add("done");
-        if (idx === indiceAtivo) dot.classList.add("active");
-        dotsBar.appendChild(dot);
-      });
 
       const atual = palavras[indiceAtivo];
       const catTexto = atual.categoria ? ` • ${atual.categoria}` : "";
@@ -716,7 +727,7 @@
 
     function renderizarTudo() {
       renderizarTabuleiro();
-      renderizarCartaoEDots();
+      renderizarCartao();
       renderizarTeclado();
     }
 
